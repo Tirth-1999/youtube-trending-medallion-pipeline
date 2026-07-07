@@ -23,24 +23,27 @@ The implementation is intentionally public-friendly: raw data files and account-
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    A[YouTube API / Historical CSVs] --> B[Bronze S3]
-    B --> C[Glue: Bronze to Silver]
-    B --> D[Lambda: JSON Reference to Parquet]
-    C --> E[Silver S3]
-    D --> E
-    E --> F[Lambda DQ Checks]
-    F -->|pass| G[Glue: Silver to Gold]
-    G --> H[Gold S3]
-    H --> I[Athena / QuickSight]
-```
+![YouTube Trending Data Pipeline architecture](./Youtube-Pipeline.png)
+
+The pipeline is fully event-driven and orchestrated end-to-end by AWS Step Functions — no manual job execution required:
+
+1. **EventBridge** triggers the ingestion Lambda on a schedule; a second Lambda reacts to **S3 event notifications** when new reference JSON lands in Bronze.
+2. **Glue Crawlers** keep the Bronze raw-statistics table current in the **Glue Data Catalog** so downstream jobs and Athena can query it without manual schema management.
+3. Bronze → Silver and reference-data transforms run as **parallel branches** in Step Functions.
+4. A **Lambda-based data quality gate** validates Silver via Athena before Step Functions allows Silver → Gold to run — if checks fail, the pipeline halts and alerts instead of shipping bad data.
+5. Gold tables are queried through **Amazon Athena** and visualized in an **Amazon QuickSight** dashboard.
+6. **S3 Lifecycle policies** transition aged raw Bronze data to **Glacier** (30–90 days) once it's no longer needed hot, keeping storage costs down.
+7. **CloudWatch** captures logs from every Lambda and Glue run; **SNS** delivers success/failure notifications at every major stage; **IAM** roles are scoped per function (Lambda, Glue, Step Functions) rather than granted broadly.
 
 ## Key Components
 
 ### Ingestion Lambda
 
-The ingestion Lambda calls the YouTube Data API for each configured region and writes the raw API payloads to the Bronze bucket. It also captures category reference data for later enrichment.
+The ingestion Lambda calls the YouTube Data API for each configured region and writes the raw API payloads to the Bronze bucket. It also captures category reference data for later enrichment. Triggered on a schedule via EventBridge.
+
+### Glue Crawlers & Data Catalog
+
+Crawlers keep the Bronze statistics table registered and up to date in the Glue Data Catalog, so the Bronze-to-Silver job and ad hoc Athena queries always see current partitions without manual DDL.
 
 ### Bronze to Silver Glue Job
 
@@ -56,7 +59,15 @@ The Gold Glue job joins the cleaned statistics with category names and produces 
 
 ### Data Quality Lambda
 
-The data quality Lambda validates row counts, null rates, schema completeness, value ranges, and freshness before Gold processing is allowed to proceed.
+The data quality Lambda validates row counts, per-column null thresholds, schema completeness, value ranges, and freshness before Gold processing is allowed to proceed. Step Functions gates on this Lambda's `quality_passed` result.
+
+### Storage Lifecycle
+
+S3 Lifecycle rules archive raw Bronze objects to Glacier after 30–90 days, once they've been processed into Silver/Gold and are no longer needed for hot access.
+
+### Analytics & Monitoring
+
+Gold tables are queried via Amazon Athena and visualized in an Amazon QuickSight dashboard. CloudWatch Logs and SNS provide observability and alerting across every Lambda, Glue job, and Step Functions state transition.
 
 ## Project Results
 
@@ -94,7 +105,7 @@ From the current implementation and sample run metrics:
 │   └── information.md             # Placeholder deployment values
 ├── step_functions/
 │   └── pipeline_orchestation.json
-└── YouTube Trending Data Pipeline.png
+└── Youtube-Pipeline.png
 ```
 
 ## Public Release Notes
@@ -111,6 +122,9 @@ From the current implementation and sample run metrics:
 4. Replace the placeholder values in the configuration files.
 5. Upload the Glue scripts and Lambda packages.
 6. Create the Step Functions state machine and schedule it with EventBridge.
+7. Set up a Glue Crawler on the Bronze raw-statistics table.
+8. Configure S3 Lifecycle rules to transition aged Bronze data to Glacier.
+9. Connect Athena to the Gold Glue database and build the QuickSight dashboard on top of it.
 
 ## Suggested GitHub Release Tag
 
