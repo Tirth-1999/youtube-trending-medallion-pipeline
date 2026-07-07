@@ -4,7 +4,7 @@
     {
       "Effect": "Allow",
       "Action": "lambda:InvokeFunction",
-      "Resource": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-pipeline-*"
+      "Resource": "arn:aws:lambda:<REGION>:<ACCOUNT_ID>:function:youtube-trending-*"
     },
     {
       "Effect": "Allow",
@@ -19,7 +19,7 @@
     {
       "Effect": "Allow",
       "Action": "sns:Publish",
-      "Resource": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts"
+      "Resource": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>"
     }
   ]
 }

@@ -1,12 +1,12 @@
 {
-  "Comment": "YouTube Data Pipeline — Full orchestration via Step Functions. Replaces manual execution of individual jobs.",
+  "Comment": "YouTube Trending Medallion Pipeline - full orchestration via Step Functions. Replaces manual execution of individual jobs.",
   "StartAt": "IngestFromYouTubeAPI",
   "States": {
     "IngestFromYouTubeAPI": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
-        "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-pipeline-youtube-api-ingestion",
+        "FunctionName": "arn:aws:lambda:<REGION>:<ACCOUNT_ID>:function:youtube-trending-api-ingestion",
         "Payload": {
           "triggered_by": "step_functions",
           "execution_id.$": "$$.Execution.Id"
@@ -52,7 +52,7 @@
               "Type": "Task",
               "Resource": "arn:aws:states:::lambda:invoke",
               "Parameters": {
-                "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-json-to-parquet",
+                "FunctionName": "arn:aws:lambda:<REGION>:<ACCOUNT_ID>:function:youtube-trending-json-to-parquet",
                 "Payload": {
                   "triggered_by": "step_functions"
                 }
@@ -79,11 +79,11 @@
               "Parameters": {
                 "JobName": "bronze_to_silver",
                 "Arguments": {
-                  "--bronze_bucket": "yt-data-pipeline-bronze-us-east-2",
-                  "--bronze_database": "yt_pipeline_bronze",
+                  "--bronze_bucket": "<BRONZE_BUCKET>",
+                  "--bronze_database": "<BRONZE_DATABASE>",
                   "--bronze_table": "raw_statistics",
-                  "--silver_bucket": "yt-data-pipeline-silver-us-east-2",
-                  "--silver_database": "yt_pipeline_silver",
+                  "--silver_bucket": "<SILVER_BUCKET>",
+                  "--silver_database": "<SILVER_DATABASE>",
                   "--silver_table": "clean_statistics"
                 }
               },
@@ -116,10 +116,10 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
-        "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-pipeline-data-quality",
+        "FunctionName": "arn:aws:lambda:<REGION>:<ACCOUNT_ID>:function:youtube-trending-data-quality",
         "Payload": {
           "layer": "silver",
-          "database": "yt_pipeline_silver",
+          "database": "<SILVER_DATABASE>",
           "tables": ["clean_statistics", "clean_reference_data"]
         }
       },
@@ -153,9 +153,9 @@
       "Parameters": {
         "JobName": "Silver_to_Gold",
         "Arguments": {
-          "--silver_database": "yt_pipeline_silver",
-          "--gold_bucket": "yt-data-pipeline-gold-us-east-2",
-          "--gold_database": "yt_pipeline_gold"
+          "--silver_database": "<SILVER_DATABASE>",
+          "--gold_bucket": "<GOLD_BUCKET>",
+          "--gold_database": "<GOLD_DATABASE>"
         }
       },
       "ResultPath": "$.glue_gold_result",
@@ -181,7 +181,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
+        "TopicArn": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>",
         "Subject": "[YT Pipeline] Pipeline completed successfully",
         "Message.$": "States.Format('Pipeline run {} completed. All layers updated.', $$.Execution.Id)"
       },
@@ -192,7 +192,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
+        "TopicArn": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>",
         "Subject": "[YT Pipeline] FAILURE — Ingestion step failed",
         "Message.$": "States.JsonToString($.error)"
       },
@@ -203,7 +203,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
+        "TopicArn": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>",
         "Subject": "[YT Pipeline] FAILURE — Transform step failed",
         "Message.$": "States.JsonToString($.error)"
       },
@@ -214,7 +214,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
+        "TopicArn": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>",
         "Subject": "[YT Pipeline] WARNING — Data quality checks failed",
         "Message.$": "States.JsonToString($.dq_result)"
       },
@@ -225,7 +225,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
+        "TopicArn": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>",
         "Subject": "[YT Pipeline] FAILURE — Gold aggregation failed",
         "Message.$": "States.JsonToString($.error)"
       },

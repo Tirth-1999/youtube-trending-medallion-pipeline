@@ -15,7 +15,7 @@ Environment Variables:
     S3_BUCKET_SILVER        — Silver bucket to check
     SNS_ALERT_TOPIC_ARN     — SNS for alerts
     ATHENA_RESULTS_PATH     — S3 path for Athena query results
-                              e.g. s3://yt-data-pipeline-script-us-east-2/athena-results/
+                              e.g. s3://<SCRIPT_BUCKET>/athena-results/
     GLUE_DB_SILVER          — Silver Glue database name (default: yt_pipeline_silver)
 """
 

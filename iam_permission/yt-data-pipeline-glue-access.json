@@ -11,14 +11,14 @@
         "s3:DeleteObject"
       ],
       "Resource": [
-        "arn:aws:s3:::yt-data-pipeline-bronze-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-bronze-us-east-2",
-        "arn:aws:s3:::yt-data-pipeline-silver-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-silver-us-east-2",
-        "arn:aws:s3:::yt-data-pipeline-gold-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-gold-us-east-2",
-        "arn:aws:s3:::yt-data-pipeline-script-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-script-us-east-2"
+        "arn:aws:s3:::<BRONZE_BUCKET>/*",
+        "arn:aws:s3:::<BRONZE_BUCKET>",
+        "arn:aws:s3:::<SILVER_BUCKET>/*",
+        "arn:aws:s3:::<SILVER_BUCKET>",
+        "arn:aws:s3:::<GOLD_BUCKET>/*",
+        "arn:aws:s3:::<GOLD_BUCKET>",
+        "arn:aws:s3:::<SCRIPT_BUCKET>/*",
+        "arn:aws:s3:::<SCRIPT_BUCKET>"
       ]
     }
   ]

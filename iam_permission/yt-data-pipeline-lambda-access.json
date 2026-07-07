@@ -12,12 +12,12 @@
         "s3:DeleteObject"
       ],
       "Resource": [
-        "arn:aws:s3:::yt-data-pipeline-bronze-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-bronze-us-east-2",
-        "arn:aws:s3:::yt-data-pipeline-silver-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-silver-us-east-2",
-        "arn:aws:s3:::yt-data-pipeline-script-us-east-2/*",
-        "arn:aws:s3:::yt-data-pipeline-script-us-east-2"
+        "arn:aws:s3:::<BRONZE_BUCKET>/*",
+        "arn:aws:s3:::<BRONZE_BUCKET>",
+        "arn:aws:s3:::<SILVER_BUCKET>/*",
+        "arn:aws:s3:::<SILVER_BUCKET>",
+        "arn:aws:s3:::<SCRIPT_BUCKET>/*",
+        "arn:aws:s3:::<SCRIPT_BUCKET>"
       ]
     },
     {
@@ -38,7 +38,7 @@
       "Sid": "SNSAccess",
       "Effect": "Allow",
       "Action": "sns:Publish",
-      "Resource": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts"
+      "Resource": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:<ALERT_TOPIC>"
     },
     {
       "Sid": "AthenaAccess",
