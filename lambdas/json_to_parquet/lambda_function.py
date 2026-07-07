@@ -19,13 +19,13 @@ Environment Variables:
 """
 
 import json
-import os
 import logging
+import os
 from datetime import datetime, timezone
 from urllib.parse import unquote_plus
 
-import boto3
 import awswrangler as wr
+import boto3
 import pandas as pd
 
 # ── Logging ──────────────────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ logger.setLevel(logging.INFO)
 
 # ── Config ───────────────────────────────────────────────────────────────────
 SILVER_BUCKET = os.environ["S3_BUCKET_SILVER"]
-GLUE_DB = os.environ.get("GLUE_DB_SILVER", "yt_pipeline_silver_dev")
+GLUE_DB = os.environ.get("GLUE_DB_SILVER", "yt_pipeline_silver")
 GLUE_TABLE = os.environ.get("GLUE_TABLE_REFERENCE", "clean_reference_data")
 SNS_TOPIC = os.environ.get("SNS_ALERT_TOPIC_ARN", "")
 SILVER_PATH = f"s3://{SILVER_BUCKET}/youtube/reference_data/"
@@ -99,6 +99,7 @@ def lambda_handler(event, context):
     errors = []
 
     for record in records:
+        key = "unknown"
         try:
             s3_info = record["s3"]
             bucket = s3_info["bucket"]["name"]
@@ -141,7 +142,7 @@ def lambda_handler(event, context):
             logger.info(f"  Clean shape: {df.shape}, region: {region}")
 
             # ── Write to Silver layer as Parquet ─────────────────────────
-            wr_response = wr.s3.to_parquet(
+            wr.s3.to_parquet(
                 df=df,
                 path=SILVER_PATH,
                 dataset=True,
@@ -157,7 +158,7 @@ def lambda_handler(event, context):
 
         except Exception as e:
             logger.error(f"Error processing record: {e}", exc_info=True)
-            errors.append({"key": key if "key" in dir() else "unknown", "error": str(e)})
+            errors.append({"key": key, "error": str(e)})
 
     # ── Summary ──────────────────────────────────────────────────────────
     if errors:

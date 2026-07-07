@@ -6,7 +6,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
-        "FunctionName": "arn:aws:lambda:ap-south-1:206986907456:function:yt-data-pipeline-youtube-ingestion-dev",
+        "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-pipeline-youtube-api-ingestion",
         "Payload": {
           "triggered_by": "step_functions",
           "execution_id.$": "$$.Execution.Id"
@@ -15,7 +15,10 @@
       "ResultPath": "$.ingestion_result",
       "Retry": [
         {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
           "IntervalSeconds": 30,
           "MaxAttempts": 3,
           "BackoffRate": 2
@@ -49,7 +52,7 @@
               "Type": "Task",
               "Resource": "arn:aws:states:::lambda:invoke",
               "Parameters": {
-                "FunctionName": "arn:aws:lambda:ap-south-1:206986907456:function:yt-data-pipeline-json-to-parquet-dev",
+                "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-json-to-parquet",
                 "Payload": {
                   "triggered_by": "step_functions"
                 }
@@ -74,12 +77,13 @@
               "Type": "Task",
               "Resource": "arn:aws:states:::glue:startJobRun.sync",
               "Parameters": {
-                "JobName": "yt-data-pipeline-bronze-to-silver-dev",
+                "JobName": "bronze_to_silver",
                 "Arguments": {
-                  "--bronze_database": "yt_pipeline_bronze_dev",
+                  "--bronze_bucket": "yt-data-pipeline-bronze-us-east-2",
+                  "--bronze_database": "yt_pipeline_bronze",
                   "--bronze_table": "raw_statistics",
-                  "--silver_bucket": "yt-data-pipeline-silver-ap-south-1-dev",
-                  "--silver_database": "yt_pipeline_silver_dev",
+                  "--silver_bucket": "yt-data-pipeline-silver-us-east-2",
+                  "--silver_database": "yt_pipeline_silver",
                   "--silver_table": "clean_statistics"
                 }
               },
@@ -112,10 +116,10 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
-        "FunctionName": "arn:aws:lambda:ap-south-1:206986907456:function:yt-data-pipeline-data-quality-dev",
+        "FunctionName": "arn:aws:lambda:us-east-2:294150216522:function:yt-data-pipeline-data-quality",
         "Payload": {
           "layer": "silver",
-          "database": "yt_pipeline_silver_dev",
+          "database": "yt_pipeline_silver",
           "tables": ["clean_statistics", "clean_reference_data"]
         }
       },
@@ -147,11 +151,11 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::glue:startJobRun.sync",
       "Parameters": {
-        "JobName": "yt-data-pipeline-silver-to-gold-dev",
+        "JobName": "Silver_to_Gold",
         "Arguments": {
-          "--silver_database": "yt_pipeline_silver_dev",
-          "--gold_bucket": "yt-data-pipeline-gold-ap-south-1-dev",
-          "--gold_database": "yt_pipeline_gold_dev"
+          "--silver_database": "yt_pipeline_silver",
+          "--gold_bucket": "yt-data-pipeline-gold-us-east-2",
+          "--gold_database": "yt_pipeline_gold"
         }
       },
       "ResultPath": "$.glue_gold_result",
@@ -177,7 +181,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c",
+        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
         "Subject": "[YT Pipeline] Pipeline completed successfully",
         "Message.$": "States.Format('Pipeline run {} completed. All layers updated.', $$.Execution.Id)"
       },
@@ -188,7 +192,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c",
+        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
         "Subject": "[YT Pipeline] FAILURE — Ingestion step failed",
         "Message.$": "States.JsonToString($.error)"
       },
@@ -199,7 +203,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c",
+        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
         "Subject": "[YT Pipeline] FAILURE — Transform step failed",
         "Message.$": "States.JsonToString($.error)"
       },
@@ -210,7 +214,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c",
+        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
         "Subject": "[YT Pipeline] WARNING — Data quality checks failed",
         "Message.$": "States.JsonToString($.dq_result)"
       },
@@ -221,7 +225,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
-        "TopicArn": "arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c",
+        "TopicArn": "arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts",
         "Subject": "[YT Pipeline] FAILURE — Gold aggregation failed",
         "Message.$": "States.JsonToString($.error)"
       },

@@ -1,0 +1,29 @@
+# ── AWS Credentials — NEVER commit these ─────────────────────────────────────
+.aws/
+credentials
+*.pem
+*.key
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+venv/
+.venv/
+dist/
+build/
+
+# ── Lambda deployment packages ────────────────────────────────────────────────
+*.zip
+function.zip
+
+# ── Data files — too large for GitHub ────────────────────────────────────────
+data/*.csv
+data/*.json
+
+# ── Local config / secrets ────────────────────────────────────────────────────
+scripts/information.md
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store

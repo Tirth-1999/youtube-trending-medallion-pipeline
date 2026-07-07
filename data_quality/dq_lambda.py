@@ -14,15 +14,18 @@ Checks performed:
 Environment Variables:
     S3_BUCKET_SILVER        — Silver bucket to check
     SNS_ALERT_TOPIC_ARN     — SNS for alerts
+    ATHENA_RESULTS_PATH     — S3 path for Athena query results
+                              e.g. s3://yt-data-pipeline-script-us-east-2/athena-results/
+    GLUE_DB_SILVER          — Silver Glue database name (default: yt_pipeline_silver)
 """
 
-import os
 import json
 import logging
-from datetime import datetime, timezone, timedelta
+import os
+from datetime import datetime, timedelta, timezone
 
-import boto3
 import awswrangler as wr
+import boto3
 import pandas as pd
 
 logger = logging.getLogger()
@@ -30,13 +33,26 @@ logger.setLevel(logging.INFO)
 
 sns_client = boto3.client("sns")
 SNS_TOPIC = os.environ.get("SNS_ALERT_TOPIC_ARN", "")
+ATHENA_RESULTS_PATH = os.environ.get("ATHENA_RESULTS_PATH", "")
+GLUE_DB_SILVER = os.environ.get("GLUE_DB_SILVER", "yt_pipeline_silver")
 
-# ── Thresholds ───────────────────────────────────────────────────────────────
-MIN_ROW_COUNT = int(os.environ.get("DQ_MIN_ROW_COUNT", "10"))
+# ── Thresholds ───────────────────────────────────────────────────────────────────
+MIN_ROW_COUNT = int(os.environ.get("DQ_MIN_ROW_COUNT", "100"))
 MAX_NULL_PCT = float(os.environ.get("DQ_MAX_NULL_PERCENT", "5.0"))
 MAX_VIEWS = 50_000_000_000  # 50B — sanity check for view counts
-FRESHNESS_HOURS = 48  # Data should be no older than this
+FRESHNESS_HOURS = 48
 
+# Per-column null thresholds — some columns are allowed higher null rates
+# because the Kaggle dataset has known encoding issues for non-Latin scripts.
+# video_id and views must be clean (0%) — these are the core analytics fields.
+# title/channel_title allow a small buffer for any residual encoding issues.
+COLUMN_NULL_THRESHOLDS = {
+    "video_id": 0.0,  # Must always be present
+    "views": 0.0,  # Must always be present
+    "title": 5.0,  # Allow small buffer
+    "channel_title": 5.0,  # Allow small buffer
+    "region": 0.0,  # Must always be present
+}
 
 CRITICAL_COLUMNS = {
     "clean_statistics": ["video_id", "title", "channel_title", "views", "region"],
@@ -59,32 +75,38 @@ def check_row_count(df: pd.DataFrame, table_name: str) -> dict:
 
 
 def check_null_percentage(df: pd.DataFrame, table_name: str) -> list:
-    """Check null percentages for critical columns."""
+    """Check null percentages for critical columns using per-column thresholds."""
     results = []
     cols = CRITICAL_COLUMNS.get(table_name, [])
 
     for col in cols:
         if col not in df.columns:
-            results.append({
+            results.append(
+                {
+                    "check": "null_pct",
+                    "table": table_name,
+                    "column": col,
+                    "passed": False,
+                    "message": f"Column '{col}' missing from table",
+                }
+            )
+            continue
+
+        # Use per-column threshold if defined, otherwise fall back to global
+        threshold = COLUMN_NULL_THRESHOLDS.get(col, MAX_NULL_PCT)
+        null_pct = (df[col].isna().sum() / len(df)) * 100 if len(df) > 0 else 0
+        passed = null_pct <= threshold
+        results.append(
+            {
                 "check": "null_pct",
                 "table": table_name,
                 "column": col,
-                "passed": False,
-                "message": f"Column '{col}' missing from table",
-            })
-            continue
-
-        null_pct = (df[col].isna().sum() / len(df)) * 100 if len(df) > 0 else 0
-        passed = null_pct <= MAX_NULL_PCT
-        results.append({
-            "check": "null_pct",
-            "table": table_name,
-            "column": col,
-            "value": round(null_pct, 2),
-            "threshold": MAX_NULL_PCT,
-            "passed": passed,
-            "message": f"{col} null%: {null_pct:.2f}% (max: {MAX_NULL_PCT}%)",
-        })
+                "value": round(null_pct, 2),
+                "threshold": threshold,
+                "passed": passed,
+                "message": f"{col} null%: {null_pct:.2f}% (max allowed: {threshold}%)",
+            }
+        )
 
     return results
 
@@ -100,7 +122,9 @@ def check_schema(df: pd.DataFrame, table_name: str) -> dict:
         "table": table_name,
         "missing_columns": list(missing),
         "passed": passed,
-        "message": f"Missing columns: {missing}" if missing else "All expected columns present",
+        "message": f"Missing columns: {missing}"
+        if missing
+        else "All expected columns present",
     }
 
 
@@ -115,15 +139,17 @@ def check_value_ranges(df: pd.DataFrame, table_name: str) -> list:
         negative = (df["views"] < 0).sum()
         extreme = (df["views"] > MAX_VIEWS).sum()
         passed = negative == 0 and extreme == 0
-        results.append({
-            "check": "value_range",
-            "table": table_name,
-            "column": "views",
-            "negative_count": int(negative),
-            "extreme_count": int(extreme),
-            "passed": passed,
-            "message": f"Views: {negative} negative, {extreme} extreme (>{MAX_VIEWS})",
-        })
+        results.append(
+            {
+                "check": "value_range",
+                "table": table_name,
+                "column": "views",
+                "negative_count": int(negative),
+                "extreme_count": int(extreme),
+                "passed": passed,
+                "message": f"Views: {negative} negative, {extreme} extreme (>{MAX_VIEWS})",
+            }
+        )
 
     return results
 
@@ -138,7 +164,9 @@ def check_freshness(df: pd.DataFrame, table_name: str) -> dict:
             "message": "No timestamp column found — skipping freshness check (backfill data)",
         }
 
-    ts_col = "_processed_at" if "_processed_at" in df.columns else "_ingestion_timestamp"
+    ts_col = (
+        "_processed_at" if "_processed_at" in df.columns else "_ingestion_timestamp"
+    )
     try:
         latest = pd.to_datetime(df[ts_col]).max()
         cutoff = datetime.now(timezone.utc) - timedelta(hours=FRESHNESS_HOURS)
@@ -174,7 +202,7 @@ def lambda_handler(event, context):
         "tables": ["clean_statistics", "clean_reference_data"]
     }
     """
-    database = event.get("database", "yt_pipeline_silver_dev")
+    database = event.get("database") or GLUE_DB_SILVER
     tables = event.get("tables", ["clean_statistics"])
 
     all_results = []
@@ -184,21 +212,34 @@ def lambda_handler(event, context):
         logger.info(f"Running DQ checks on {database}.{table_name}...")
 
         try:
-            # Read a sample of the data (limit for cost/speed)
-            query = f'SELECT * FROM "{table_name}" LIMIT 10000'
-            df = wr.athena.read_sql_query(
-                sql=query,
-                database=database,
-                ctas_approach=False,
-            )
+            # Read full table for accurate DQ checks.
+            # LIMIT was removed because it returned a biased sample
+            # (first N rows happened to be all corrupt/null rows)
+            # giving false DQ failure rates like 93% null titles.
+            query = f'SELECT * FROM "{table_name}"'
+
+            # s3_output tells awswrangler where to write Athena query results.
+            # Without this it falls back to the workgroup default which may
+            # not be configured, causing GetWorkGroup / permission errors.
+            athena_kwargs = {
+                "sql": query,
+                "database": database,
+                "ctas_approach": False,
+            }
+            if ATHENA_RESULTS_PATH:
+                athena_kwargs["s3_output"] = ATHENA_RESULTS_PATH
+
+            df = wr.athena.read_sql_query(**athena_kwargs)
         except Exception as e:
             logger.error(f"Could not read {table_name}: {e}")
-            all_results.append({
-                "check": "read_table",
-                "table": table_name,
-                "passed": False,
-                "message": str(e),
-            })
+            all_results.append(
+                {
+                    "check": "read_table",
+                    "table": table_name,
+                    "passed": False,
+                    "message": str(e),
+                }
+            )
             overall_passed = False
             continue
 
@@ -211,7 +252,9 @@ def lambda_handler(event, context):
         checks.append(check_freshness(df, table_name))
 
         for check in checks:
-            logger.info(f"  {check['check']}: {'PASS' if check['passed'] else 'FAIL'} — {check['message']}")
+            logger.info(
+                f"  {check['check']}: {'PASS' if check['passed'] else 'FAIL'} — {check['message']}"
+            )
             if not check["passed"]:
                 overall_passed = False
 
@@ -220,7 +263,9 @@ def lambda_handler(event, context):
     # Summary
     passed_count = sum(1 for r in all_results if r["passed"])
     total_count = len(all_results)
-    logger.info(f"DQ Summary: {passed_count}/{total_count} checks passed. Overall: {'PASS' if overall_passed else 'FAIL'}")
+    logger.info(
+        f"DQ Summary: {passed_count}/{total_count} checks passed. Overall: {'PASS' if overall_passed else 'FAIL'}"
+    )
 
     if not overall_passed and SNS_TOPIC:
         failed = [r for r in all_results if not r["passed"]]

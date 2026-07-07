@@ -1,22 +1,28 @@
-Bronze Bucket Name - yt-data-pipeline-brozne-ap-south-1-dev
-Silver Bucket Name - yt-data-pipeline-silver-ap-south-1-dev
-Gold Bucket Name -  yt-data-pipeline-gold-ap-south-1-dev
+Bronze Bucket Name - yt-data-pipeline-bronze-us-east-2
+Silver Bucket Name - yt-data-pipeline-silver-us-east-2
+Gold Bucket Name -  yt-data-pipeline-gold-us-east-2
 
-Script Bucket - yt-data-pipeline-script-ap-south-1-dev
+Script Bucket - yt-data-pipeline-script-us-east-2
 
-SNS ARN - arn:aws:sns:ap-south-1:206986907456:yt-data-pipeline-alerts-dev:ca39176c-03e9-4a87-9f68-64b77dcf569c
-
-Glue Bronze - yt_pipeline_bronze_dev
-Glue Silver - yt_pipeline_silver_dev
-Glue Gold -  yt_pipeline_gold_dev
+SNS ARN - arn:aws:sns:us-east-2:294150216522:yt-data-pipeline-alerts
 
 
---bronze_database yt_pipeline_bronze_dev
+Glue Bronze - yt_pipeline_bronze
+Glue Silver - yt_pipeline_silver
+Glue Gold -  yt_pipeline_gold
+
+Glue Job Names:
+bronze_to_silver
+Silver_to_Gold
+
+
+--bronze_bucket yt-data-pipeline-bronze-us-east-2
+--bronze_database yt_pipeline_bronze
 --bronze_table raw_statistics
---silver_bucket yt-data-pipeline-silver-ap-south-1-dev
---silver_database yt_pipeline_silver_dev
+--silver_bucket yt-data-pipeline-silver-us-east-2
+--silver_database yt_pipeline_silver
 --silver_table clean_statistics
 
---silver_database yt_pipeline_silver_dev
---gold_bucket yt-data-pipeline-gold-ap-south-1-dev
---gold_database yt_pipeline_gold_dev
+--silver_database yt_pipeline_silver
+--gold_bucket yt-data-pipeline-gold-us-east-2
+--gold_database yt_pipeline_gold
